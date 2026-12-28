@@ -30,13 +30,33 @@ class Tests(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr)
         self.assertIn(message, result.stdout + result.stderr)
 
-    def batch(self, files, program='print(int(input()) ** 2)', timeout='4'):
+    def batch(self, files, program='print(int(input()) ** 2)', timeout='4', flag='--dir'):
         for name, content in files.items():
             (self.root / name).write_text(content, encoding='utf8')
         return subprocess.run(
             [sys.executable, '-B', HERE / 'sample_lab.py', '--timeout', timeout,
-             '--dir', self.root, '--', sys.executable, '-B', '-c', program],
+             flag, self.root, '--', sys.executable, '-B', '-c', program],
             cwd=self.root, capture_output=True, timeout=15)
+
+    def test_usaco_layouts(self):
+        result = self.batch({'task.in10': '3', 'task.ou10': '9\n',
+                             'task.in2': '4', 'task.ou2': '16\n',
+                             'input1.txt': '5', 'output1.txt': '25\n',
+                             'task.pas': 'ignored', 'dict.txt': 'ignored'}, flag='--usaco')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [b'[input1.txt] PASS', b'[task.in2] PASS',
+                          b'[task.in10] PASS', b'3/3 passed'])
+
+    def test_usaco_missing_answer(self):
+        result = self.batch({'input9.txt': '4'}, flag='--usaco')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'missing pair: output9.txt', result.stderr)
+
+    def test_usaco_missing_input(self):
+        result = self.batch({'gift1.ou2': '1'}, flag='--usaco')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'missing pair: gift1.in2', result.stderr)
 
     def test_batch_sorted(self):
         result = self.batch({'b.in': '2', 'a.in': '3', 'a.out': '9\n',

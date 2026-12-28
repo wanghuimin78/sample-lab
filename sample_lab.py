@@ -2,6 +2,7 @@
 import argparse
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -34,6 +35,32 @@ def pairs(directory):
     return [(inputs[k], outputs[k]) for k in sorted(inputs)]
 
 
+def usaco_pairs(directory):
+    """Pair numbered files from the two historical USACO layouts."""
+    files = {p.name: p for p in directory.iterdir() if p.is_file()}
+    cases = []
+    for name, path in files.items():
+        txt = re.fullmatch(r'(input|output)([0-9]+)\.txt', name)
+        old = re.fullmatch(r'(.+)\.(in|ou)([0-9]+)', name)
+        if txt:
+            kind, number = txt.groups()
+            source, target = f'input{number}.txt', f'output{number}.txt'
+        elif old:
+            prefix, kind, number = old.groups()
+            source, target = f'{prefix}.in{number}', f'{prefix}.ou{number}'
+        else:
+            continue
+        if kind in ('input', 'in'):
+            if target not in files:
+                raise ValueError(f'missing pair: {target}')
+            cases.append((int(number), name, path, files[target]))
+        elif source not in files:
+            raise ValueError(f'missing pair: {source}')
+    if not cases:
+        raise ValueError('no numbered USACO pairs found')
+    return [(a, b) for _, _, a, b in sorted(cases)]
+
+
 def run_case(input_path, output_path, command, timeout):
     expected = output_path.read_bytes()
     try:
@@ -58,29 +85,32 @@ def run_case(input_path, output_path, command, timeout):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        usage='%(prog)s [--timeout SEC] (INPUT EXPECTED | --dir DIR) -- COMMAND [ARG ...]')
+        usage='%(prog)s [--timeout SEC] (INPUT EXPECTED | --dir DIR | --usaco DIR) -- COMMAND [ARG ...]')
     parser.add_argument('--timeout', type=float, default=2, help='seconds per case (default 2)')
-    parser.add_argument('--dir', type=Path, help='run pairs in this directory, sorted by name')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--dir', type=Path, help='run .in/.out pairs sorted by name')
+    group.add_argument('--usaco', type=Path, help='run numbered USACO pairs in a directory')
     parser.add_argument('paths', nargs='*', help='single input and expected answer')
     # Keep program flags independent of runner flags.
     argv = sys.argv[1:]
     split = argv.index('--') if '--' in argv else len(argv)
     args = parser.parse_args(argv[:split])
-    required = 0 if args.dir is not None else 2
+    directory = args.usaco or args.dir
+    required = 0 if directory else 2
     command = argv[split + 1:]
     if split == len(argv):  # Also support the original command without a separator.
         command = args.paths[required:]
         args.paths = args.paths[:required]
     if len(args.paths) != required or not command:
-        parser.error('provide one pair or --dir DIR, followed by -- COMMAND')
+        parser.error('provide one pair, --dir DIR or --usaco DIR, followed by -- COMMAND')
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error('timeout must be finite and positive')
     if command[0].lower().endswith(('.bat', '.cmd')):
         parser.error('batch scripts are unsupported')
     try:
-        if args.dir is None:
+        if directory is None:
             return run_case(Path(args.paths[0]), Path(args.paths[1]), command, args.timeout)
-        cases = pairs(args.dir)
+        cases = usaco_pairs(directory) if args.usaco else pairs(directory)
         passed = first_failure = 0
         for inp, out in cases:
             print(f'[{inp.name}]', end=' ', flush=True)

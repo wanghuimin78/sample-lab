@@ -49,6 +49,16 @@ python -B sample_lab.py --dir examples/sums -- ./solution.exe
 - `--timeout` 按每组单独计算。答错、程序异常或超时后仍测试后续数据，最终返回第一组失败的退出码。文件或启动错误立即退出。
 - 想挑战更难的题？打开 [OI 山地训练营](https://github.com/wanghuimin78/code#readme)，用任意一道题的 `cases` 目录替换 `examples/sums`，再换成对应题目的程序。
 
+## 直接使用旧版 USACO 数据
+
+在 [资料库的 USACO 索引](https://github.com/wanghuimin78/OI-Public-Library/blob/master/USACO-INDEX.md) 选一道题，将该题的测试文件放到本地 `cases` 目录。先编译你自己的对应解法，确保使用标准输入输出。
+
+```bash
+python -B sample_lab.py --usaco cases -- ./solution.exe
+```
+
+`--usaco` 按编号顺序匹配 `input1.txt` 与 `output1.txt`，或 `gift1.in1` 与 `gift1.ou1`。不递归，不运行目录中的旧程序。缺少任意一侧时停止并报告文件名。可以用单组模式检查已有配对。工具不会自动提供额外词典、文件重定向或特殊判题。
+
 ## 换成自己的题目
 
 把输入保存为 `case.in`，标准答案保存为 `case.out`，和自己的解题程序 `solution.py` 一起放在项目根目录。

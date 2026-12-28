@@ -1,6 +1,8 @@
 # sample-lab · 竞赛样例自测
 
-提交代码前，在本地跑一组样例。输出正确会看到 `PASS`，答错时会看到**第一处不同的行号、期望值和实际值**。
+[![自动测试](https://github.com/wanghuimin78/sample-lab/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/wanghuimin78/sample-lab/actions/workflows/check.yml)
+
+提交代码前，在本地跑单组样例或整套 OI 测试数据。输出正确会看到 `PASS`，答错时会看到**第一处不同的行号、期望值和实际值**。
 
 **Python 3.10+ · 无第三方依赖**　[下载 ZIP](https://github.com/wanghuimin78/sample-lab/archive/refs/heads/main.zip) · [查看样例](examples)
 
@@ -20,6 +22,32 @@ line 1
 - expected b'7'
 + actual   b'8'
 ```
+
+## 一次跑完整个目录
+
+运行 [三组加法数据](examples/sums)，分别检查普通加法、正负抵消和超过 32 位有符号整数上限的结果。
+
+```bash
+python -B sample_lab.py --dir examples/sums -- python -B examples/add.py
+```
+
+```text
+[01.in] PASS
+[02.in] PASS
+[03.in] PASS
+3/3 passed
+```
+
+**用自己的 C++17 代码。** 把加法程序保存为 `solution.cpp`，编译后让工具逐个启动它。第三组的结果是 4000000000，记得在做加法前使用 64 位整数。
+
+```bash
+g++ -std=c++17 -O2 solution.cpp -o solution.exe
+python -B sample_lab.py --dir examples/sums -- ./solution.exe
+```
+
+- 每个目录放一道题。只读取当前层，按文件名排序，区分大小写，使用同名的 `.in` 和 `.out`。空目录或缺少配对文件会在运行前报错。
+- `--timeout` 按每组单独计算。答错、程序异常或超时后仍测试后续数据，最终返回第一组失败的退出码。文件或启动错误立即退出。
+- 想挑战更难的题？打开 [OI 山地训练营](https://github.com/wanghuimin78/code#readme)，用任意一道题的 `cases` 目录替换 `examples/sums`，再换成对应题目的程序。
 
 ## 换成自己的题目
 
@@ -48,3 +76,4 @@ python -B sample_lab.py case.in case.out -- python -B solution.py
 在项目根目录运行 `python -B -m unittest -v`。单元测试和命令行集成测试只使用项目内自动创建、清理的临时数据，需要项目目录可写。
 
 代码、测试和文档有 AI 辅助。采用 MIT 许可，详见 [LICENSE](LICENSE)。测试覆盖有限，发布前请复核。
+

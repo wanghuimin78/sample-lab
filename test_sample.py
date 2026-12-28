@@ -30,6 +30,50 @@ class Tests(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr)
         self.assertIn(message, result.stdout + result.stderr)
 
+    def batch(self, files, program='print(int(input()) ** 2)', timeout='4'):
+        for name, content in files.items():
+            (self.root / name).write_text(content, encoding='utf8')
+        return subprocess.run(
+            [sys.executable, '-B', HERE / 'sample_lab.py', '--timeout', timeout,
+             '--dir', self.root, '--', sys.executable, '-B', '-c', program],
+            cwd=self.root, capture_output=True, timeout=15)
+
+    def test_batch_sorted(self):
+        result = self.batch({'b.in': '2', 'a.in': '3', 'a.out': '9\n',
+                             'b.out': '4\n', 'notes.md': 'ignored'})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [b'[a.in] PASS', b'[b.in] PASS', b'2/2 passed'])
+
+    def test_batch_continues_after_failures(self):
+        result = self.batch({'1.in': '3', '1.out': '8\n', '2.in': 'x',
+                             '2.out': '0\n', '3.in': '4', '3.out': '16\n'})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b'WRONG ANSWER', result.stdout)
+        self.assertIn(b'RUNTIME ERROR', result.stdout)
+        self.assertIn(b'1/3 passed', result.stdout)
+
+    def test_batch_preflight(self):
+        result = self.batch({'a.in': '2', 'a.out': '4\n', 'z.in': '1'})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'missing pair: z.out', result.stderr)
+        self.assertEqual(result.stdout, b'')
+
+    def test_orphan_output(self):
+        result = self.batch({'z.out': '1'})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'missing pair: z.in', result.stderr)
+
+    def test_no_pairs(self):
+        result = self.batch({})
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'no .in/.out', result.stderr)
+
+    def test_batch_timeout(self):
+        result = self.batch({'a.in': '2', 'a.out': '4\n'}, 'import time; time.sleep(5)', '0.2')
+        self.assertEqual(result.returncode, 124)
+        self.assertIn(b'0/1 passed', result.stdout)
+
     def test_pass(self):
         self.check("import sys; assert sys.argv[1]=='a & b'; print(int(input())**2)", 0, b'PASS')
 
